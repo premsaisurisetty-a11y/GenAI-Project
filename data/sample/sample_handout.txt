@@ -1,0 +1,8 @@
+COURSE HANDOUT - 25CS2201 Database Management Systems
+
+Course Outcomes
+CO1: Understand the basic concepts, architecture and data models of database systems. (L2)
+CO2: Apply entity-relationship modelling to design databases for real-world applications. (L3)
+CO3: Apply SQL queries, joins and nested queries to retrieve and manipulate data. (L3)
+CO4: Analyze functional dependencies and normalize relational schemas up to BCNF. (L4)
+CO5: Analyze transaction processing, concurrency control and recovery techniques. (L4)

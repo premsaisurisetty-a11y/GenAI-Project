@@ -1,0 +1,9 @@
+# Phase 2: models (install when you start fine-tuning / CO embeddings / LLM judge)
+-r requirements.txt
+torch>=2.2
+transformers>=4.40
+datasets>=2.19
+accelerate>=0.30
+sentence-transformers>=3.0
+openai>=1.30            # any OpenAI-compatible endpoint (also works with Gemini's OpenAI-compatible API)
+pytesseract>=0.3.10     # OCR for scanned papers (also needs the Tesseract binary installed)

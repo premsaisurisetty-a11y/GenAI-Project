@@ -1,0 +1,3 @@
+paper_id,course_code,q_id,question,marks,co_list,btl_a1,btl_a2,btl_a3,co_a1,co_a2,co_a3,notes
+DBMS-MID1-2025,25CS2201,Q1a,Define a primary key and a foreign key.,2,CO1;CO2;CO3;CO4;CO5,Remember,Remember,,CO1,CO1,,
+DBMS-MID1-2025,25CS2201,Q1c,What is the difference between DDL and DML?,2,CO1;CO2;CO3;CO4;CO5,Understand,Analyze,Understand,CO1,CO1,CO1,a3 resolved the tie

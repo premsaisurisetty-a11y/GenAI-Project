@@ -1,0 +1,28 @@
+KL UNIVERSITY HYDERABAD
+B.Tech CSE - II Year - Semester I - Mid Semester Examination
+Course Code: 25CS2201   Course: Database Management Systems
+Time: 90 Minutes        Max. Marks: 50
+Answer all questions. Each question carries the marks shown.
+
+PART - A
+1. a) Define a primary key and a foreign key. [2M] CO1 L1
+   b) List the components of a DBMS. [2M] CO1 L1
+   c) What is the difference between DDL and DML? [2M] CO1 L2
+   d) Explain the three-schema architecture with a neat diagram. [4M] CO1 L2
+
+PART - B
+2. a) Draw an ER diagram for a library system with books, members and loans,
+      and convert it into relational tables. [10M] CO2 L3
+OR
+3. a) Design an ER model for a hospital management system and justify the
+      choice of each relationship type. [10M] CO2 L6
+
+4. Write SQL queries to find the names of employees who earn more than the average
+   salary of their department, and the department with the highest total salary. [10M] CO3 L3
+OR
+5. Explain joins in SQL with examples. [10M] CO3 L2
+
+6. Given R(A, B, C, D) with FDs A -> B, B -> C, C -> D, find the candidate keys
+   and normalize R to BCNF, showing each step. [10M] CO4 L3
+
+7. Describe the ACID properties of a transaction. [10M] CO2 L2
