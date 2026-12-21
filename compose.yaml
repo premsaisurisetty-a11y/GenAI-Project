@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: paperaudit
+      POSTGRES_USER: paperaudit
+      POSTGRES_PASSWORD: paperaudit_local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paperaudit -d paperaudit"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - study:/var/lib/postgresql/data
+  api:
+    build:
+      context: .
+      args:
+        INSTALL_TRANSFORMER: ${INSTALL_TRANSFORMER:-false}
+    environment: &settings
+      PAPERAUDIT_DB: postgresql+psycopg://paperaudit:paperaudit_local@db/paperaudit
+      PAPERAUDIT_MODEL: ${PAPERAUDIT_MODEL:-}
+      LLM_ENDPOINT: ${LLM_ENDPOINT:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./runs:/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  ui:
+    build:
+      context: .
+      args:
+        INSTALL_TRANSFORMER: ${INSTALL_TRANSFORMER:-false}
+    command: ["python", "-m", "streamlit", "run", "app.py", "--server.address=0.0.0.0"]
+    environment: *settings
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ./runs:/models:ro
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  study:

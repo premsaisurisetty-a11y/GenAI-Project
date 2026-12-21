@@ -1,92 +1,80 @@
-# PaperAudit — Question Paper CO and Bloom’s Level Checker
+# PaperAudit
 
-Tags every question in a question paper with a **Course Outcome (CO)** and a **Bloom’s Taxonomy Level (BTL)**
-as Pydantic-validated JSON, flags uncertain questions for faculty review, audits the whole paper for
-CO coverage and Bloom’s balance, and generates a downloadable PDF audit report.
+PaperAudit maps exam questions to course outcomes (COs) and the six levels of Bloom’s revised taxonomy. Faculty can review uncertain mappings, inspect coverage against a blueprint, and export the audit. Independent faculty labels and assisted corrections are stored as separate review modes.
 
-Generative AI and AI Platform Engineering · KL University Hyderabad · A.Y. 2026–27
-Team: Surisetti Prem Sai (2520030561), D. Mohit Venkat Sai (2520030106) · Guide: Jyothsna Datti
+## Run on Windows
 
----
+From the project folder in PowerShell, install the dependencies in the project environment. Use Python 3.12 or later.
 
-## Architecture → code
-
-| Layer (review deck, slide 8) | Code |
-|---|---|
-| 1 · Input: paper + handout, upload UI → FastAPI | `app/api/main.py`, `app/cli.py` |
-| 2 · Ingestion: text extraction, question segmenter, CO parser, Pydantic schema | `app/ingest/`, `app/schemas.py` |
-| 3 · Hybrid tagging: ① verb rules ② fine-tuned classifier ③ CO mapper ④ LLM judge | `app/tagging/` |
-| 4 · Fusion & uncertainty: calibrated confidence, model agreement, CO margin | `app/tagging/fusion.py` |
-| 5 · Audit & output: CO coverage, BTL mix, blueprint, PDF report | `app/audit/engine.py`, `app/report/pdf.py` |
-| Benchmark (RC1) | `data/annotation_template.csv`, `training/dataset.py` |
-| Fine-tuning + temperature scaling | `training/train_classifier.py` |
-| Evaluation (RC3): agreement, κ, macro-F1, ECE, correction effort | `evaluation/` |
-
-Components switch on automatically when available:
-
-| Component | Status out of the box | How to enable |
-|---|---|---|
-| ① Rule-based verb matcher | on | edit `app/tagging/bloom_lexicon.py` to match your rubric |
-| ③ CO mapper | on (TF-IDF) | `pip install sentence-transformers` → Sentence-BERT is used automatically |
-| ② Fine-tuned classifier | off | train it (below); it is loaded from `models/bloom-classifier/` |
-| ④ LLM-as-a-Judge | off | set `LLM_API_KEY` (and `LLM_BASE_URL`, `LLM_MODEL`) in `.env` |
-
-## Quick start
-
-```bash
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-
-# command line
-python -m app.cli data/sample/sample_paper.txt --handout data/sample/sample_handout.txt --out report.pdf
-
-# web API + demo upload page
-uvicorn app.api.main:app --reload
-# open http://127.0.0.1:8000  (upload page)   http://127.0.0.1:8000/docs  (API docs)
-
-# tests
-pytest
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1
 ```
 
-### API
+Open [the faculty workspace](http://127.0.0.1:8501). On **New audit**, try the built-in sample or upload a PDF or UTF-8 text file for the question paper and course handout. You can paste the text instead. **Run automatic audit** extracts the inputs, maps the questions, and opens **Results** with PDF and CSV downloads. **Extract for review** lets you edit the extracted content before running the audit. Enter outcome definitions with one line per CO, such as `CO1: Explain relational database design`. Use bracketed marks such as `[5 marks]` for reliable parsing of pasted papers.
 
-| Method | Path | Body (multipart form) | Returns |
-|---|---|---|---|
-| GET | `/health` | — | status |
-| POST | `/audit` | `paper` file, optional `handout` file or `co_text`, `blueprint` JSON, `use_llm` | full JSON result |
-| POST | `/audit/report` | same | PDF report |
+The importer handles common numbered questions, sections, and subparts. Use the review table to repair layout-heavy PDFs, combine shared stems with their subparts, or remove headings. Audit coverage treats each saved row as an item, including alternatives. Represent the blueprint for the set of items you want to assess.
 
-Blueprint example: `{"Remember": 0.2, "Understand": 0.2, "Apply": 0.3, "Analyze": 0.2, "Evaluate": 0.05, "Create": 0.05}`
+For scanned pages, enable OCR. The PyMuPDF integration uses Tesseract language data available through `TESSDATA_PREFIX`, a local `data/tessdata` folder, or a system Tesseract installation. English data uses the filename `eng.traineddata`. See [PyMuPDF OCR setup](https://pymupdf.readthedocs.io/en/latest/installation.html#enabling-integrated-ocr-support).
 
-## Phase 2 — models
+## Review and report
 
-```bash
-pip install -r requirements-ml.txt
+- **Results** displays automated mappings, coverage, and flags. Open **Faculty review** from this page to record corrections when needed.
+- Enter a pseudonymous faculty ID in **Review**. **Independent** mode hides suggested labels. **Assisted** mode displays suggestions, evidence, and uncertainty flags. Each submission saves both labels and records the initial time from question selection to submission. Later revisions preserve the initial time.
+- Optional blueprint targets use lines such as `CO1=40` and `CO2=60` or `Remember=20` and `Apply=80`. Each supplied distribution totals 100%. Separate limits cover recall and higher-order work (Analyze, Evaluate, and Create).
+- Coverage uses marks when all saved questions have marks and their total is positive. Otherwise it uses question counts. The report reflects the selected reviewer's assisted corrections for submitted items and model suggestions for the rest.
+- **Benchmark** exports the latest label per faculty ID and question, with the independent disagreement tag and optional assisted-study records. The database retains revisions. The default database is the local `paperaudit.db` file.
 
-# 1. Build the benchmark: one row per question, 2–3 faculty labels each (data/annotation_template.csv)
-python -m training.dataset data/benchmark.csv            # inter-annotator agreement report
+## API and Docker
 
-# 2. Fine-tune + calibrate (Colab T4 is enough)
-python -m training.train_classifier --data data/benchmark.csv --model microsoft/deberta-v3-base
+Run the API in another PowerShell terminal and open [the generated API docs](http://127.0.0.1:8000/docs).
 
-# 3. Compare systems on held-out papers
-python -m evaluation.evaluate --data data/benchmark.csv --cos data/course_outcomes.json --out results.json
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000
 ```
 
-`--cos` takes `{"25CS2201": {"CO1": "…", "CO2": "…"}}`. Splits are **by paper**, so test papers are never seen in training.
+The API accepts uploaded files at `POST /extract/questions` and `POST /extract/outcomes`. Send the confirmed paper to `POST /audits` for validated JSON predictions. Use the audit's annotation, coverage, and report endpoints for review and export, and `GET /benchmark.csv` for the research dataset. Retries of annotation requests with the same event ID and same body return the same annotation.
 
-## Tuning the review flag
+With Docker installed, `docker compose up --build` starts Streamlit, FastAPI, and PostgreSQL. The two browser services bind to localhost by default. Set `PAPERAUDIT_DB` to a SQLAlchemy PostgreSQL URL for a separate database. The included local endpoints rely on workstation access and faculty IDs entered by reviewers.
 
-Set in `.env` (see `.env.example`): `CONFIDENCE_TAU` (default 0.55), `CO_MARGIN_DELTA` (0.05),
-`CO_MIN_SIMILARITY` (0.10), voter weights `W_RULES`, `W_CLASSIFIER`, `W_LLM`, and audit rules
-`MIN_HOT_SHARE`, `MAX_LEVEL_SHARE`, `BLUEPRINT_TOLERANCE`. Tune τ and δ on validation papers to trade
-missed errors against faculty workload (`missed_error_rate` vs. `reviewed_share` in the evaluation).
+For a trained container deployment, set `PAPERAUDIT_MODEL=/models/<run-name>` in the Compose environment and put the run folder under `runs/`. Set the Compose build variable `INSTALL_TRANSFORMER=true` for a transformer run and rebuild. Locally, set `PAPERAUDIT_MODEL` to the run directory before starting the app and API. Use model directories produced by your own training jobs.
 
-## Roadmap
+## LLM judge
 
-- [x] Phase 1 — ingestion, rule-based tagging, CO mapping, fusion + review flags, paper audit, PDF report, API, CLI, tests
-- [ ] Collect KLH papers + handouts; faculty annotation (RC1)
-- [ ] Sentence-BERT CO mapper; LLM judge prompts tuned on validation papers
-- [ ] Fine-tune DeBERTa-v3 / RoBERTa; temperature scaling
-- [ ] React upload + review dashboard; PostgreSQL store for papers, tags and faculty corrections
-- [ ] Full evaluation + ablation (RC3); Docker deployment
+The tool runs offline with the rule baseline and any loaded classifier. The optional rubric-guided judge takes a chat-completions URL and model in the sidebar or `LLM_ENDPOINT` and `LLM_MODEL` in the environment. Set `LLM_API_KEY` if required. Enable the judge only when the paper and outcome definitions can be sent to the configured service. API submissions opt in via `use_llm`. The API, experiment, and linked audit action use the environment configuration.
+
+When multiple signals are available, the application takes the plurality vote separately for CO and Bloom level. Ties favor the trained classifier, then the LLM, then the rule baseline. It flags disagreements, weak heuristic evidence, unclassified labels, low calibrated confidence, and judge failures. Confidence is available for signal sets calibrated on validation papers. Serving with a zero-shot LLM configuration also requires the model name captured by that calibration run.
+
+## Run the faculty study
+
+1. Collect representative papers and their course handouts. Use consistent IDs and have at least two faculty members label each question independently. Give everyone the same Bloom rubric and CO definitions. Ask them to record why a question is ambiguous when appropriate.
+2. Export **Benchmark** or populate `dataset_template.csv`. Use one row per paper, question, reviewer and review mode. Format `co_definitions` as a JSON object or newline-separated definitions in a quoted CSV cell. The label values for Bloom are Remember, Understand, Apply, Analyze, Evaluate, Create, and Unclassified. Research training uses the independent labels, including disagreements.
+3. Run an experiment before viewing the held-out results. The seed assigns groups of whole papers to train, validation, and test sets. Papers with identical normalized question text are kept together to reduce leakage. Collect enough separate paper groups and examples of each Bloom level for meaningful calibration and testing.
+4. For a timed assisted study, serve the trained model and open the original held-out paper in **Assisted** mode. Use **Run a new model version** to save a linked audit with the same benchmark paper ID. Have faculty review that version and export the benchmark with assisted records. Use independent cohorts or a counterbalanced study design if comparing time, since repeat exposure can affect review speed.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-research.txt
+.\.venv\Scripts\python.exe -m evaluate data\faculty.csv runs\roberta-study --llm --llm-runs 3
+```
+
+The default checkpoint is `FacebookAI/roberta-base`. The classifier learns Bloom labels per question and whether a supplied CO statement matches the question. Use `--checkpoint` with another compatible sequence model or a local checkpoint. Run with `--backend classical` for a faster TF-IDF logistic baseline. Omit `--llm` for offline experiments. Pass `--shots 3` with `--llm` to study few-shot behavior using training examples.
+
+Each run writes:
+
+- `model.json` and saved weights for serving. Confidence models fit validation-set correctness against individual faculty labels. A calibration model requires both agreements and disagreements in validation.
+- `metrics.json` with split membership, sample sizes, CO and Bloom agreement and Cohen’s kappa, six-level Bloom macro-F1, expected calibration error (ECE), component ablations, faculty-pair agreement, repeated LLM agreement, and ambiguous versus clear results.
+- `predictions.csv` with a row per available system, held-out question, and independent faculty label. Use these rows for paired comparisons when LLM responses fail on some questions. The report records each system's missing-question count.
+- `reliability.svg` when validation produced usable calibration models. The report includes the bin counts and explicit null metrics for unavailable estimates.
+
+`label_change_rate` in the system metrics compares each prediction with the corresponding independent faculty annotation. It estimates correction effort. `observed_correction` and `observed_review_time` use submitted assisted study records, grouped by model and paper where applicable. Paper timing is complete when all questions for that paper and reviewer have timing records.
+
+## Verify
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
+.\.venv\Scripts\python.exe -B -m unittest -v
+```
+
+The tests use temporary papers, a local database, controlled synthetic faculty labels, and a stubbed LLM response. They exercise the software workflow. The project’s research results require the real KLH papers and faculty annotations.
+
